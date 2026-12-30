@@ -14,7 +14,7 @@ header{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding:18px 110p
 h1{font-size:24px;font-weight:800;margin:0}
 h2{font-size:13px;font-weight:600;margin:2px 0 0;color:#cfe2ff}
 .yt{background:#e62117;color:#fff;padding:7px 16px;border-radius:99px;text-decoration:none;font-size:14px;font-weight:600}
-.layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;max-width:1300px;margin:auto;padding:24px}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:24px;padding:24px}
 nav{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;background:#fff;border:1px solid #d5e0f2;border-radius:14px;padding:8px}
 nav button{display:block;width:100%;text-align:left;border:0;padding:11px 12px;font-size:14px;white-space:normal}
 nav button:hover,nav button.on{background:#dce9ff}
@@ -34,11 +34,15 @@ button{font:600 13px 'Be Vietnam Pro',system-ui,sans-serif;padding:7px 12px;bord
 .del{color:#c62828;border-color:#f1b5b5;background:#fff5f5}
 .plus{color:#fff;border-color:#178a4c;background:#178a4c}
 #bar{position:absolute;top:18px;right:16px;display:flex;gap:8px;z-index:2}
+#top{position:fixed;right:20px;bottom:20px;width:44px;height:44px;border-radius:50%;background:#1673e6;display:grid;place-items:center;z-index:3}
+#top:hover{background:#0a3d91}
+@media(min-width:761px){.layout{zoom:.8;padding:24px 32px}}
 @media(max-width:760px){header{padding:64px 16px 16px}.layout{grid-template-columns:minmax(0,1fr);padding:12px}nav{position:static;max-height:220px}.row{grid-template-columns:1fr 1fr}.row>:first-child{grid-column:1/-1}.head{display:none}}
 </style>
 </head>
 <body>
 <div id="bar"></div>
+<a id="top" href="#" aria-label="Về đầu trang"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></a>
 <div id="app">Đang tải...</div>
 <script src="drivers.js"></script>
 <script>
