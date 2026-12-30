@@ -4,23 +4,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HNI Hub Drivers</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,sans-serif;color:#222}
-main{max-width:800px;margin:auto;padding:60px 16px}
-header{text-align:center;margin-bottom:48px}
-h1{font-size:40px;margin:0 0 12px}
-h2{font-size:26px;margin:0 0 16px}
-a{color:#0b57d0}
-section{margin-bottom:36px}
-h3{font-size:24px;margin:0 0 8px}
-.row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;align-items:center;padding:12px 0 12px 24px;border-bottom:1px solid #ddd}
+body{margin:0;font-family:'Be Vietnam Pro',system-ui,sans-serif;color:#172033;background:#eef3fb}
+header{text-align:center;padding:72px 16px 56px;color:#fff;background:linear-gradient(135deg,#0a3d91,#1673e6)}
+h1{font-size:clamp(32px,6vw,52px);font-weight:800;margin:0 0 6px}
+h2{font-size:20px;font-weight:600;margin:0 0 22px;color:#cfe2ff}
+header a,header .yt{display:inline-block;background:#e62117;color:#fff;padding:10px 24px;border-radius:99px;text-decoration:none;font-weight:600}
+section{max-width:860px;margin:28px auto;background:#fff;border:1px solid #d5e0f2;border-radius:14px;overflow:hidden}
+h3{margin:0;padding:14px 18px;font-size:20px;background:#dce9ff;color:#0a3d91;border-left:6px solid #ff8a00}
+.cell{display:flex;gap:8px;align-items:center;min-width:0}
+.row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid #e8eef8}
+.row:not(.head):hover{background:#f5f9ff}
 .row>:not(:first-child){text-align:center}
-.head{font-weight:700}
-input{font:inherit;width:100%;min-width:0;border:0;border-bottom:1px dashed #888;text-align:inherit}
-.cell{display:flex;gap:6px;align-items:center}
-button{font-size:14px;padding:6px 10px;border:1px solid #999;border-radius:4px;background:#fff;cursor:pointer}
-#bar{position:fixed;top:10px;right:10px;display:flex;gap:8px}
+.head{font-size:14px;font-weight:600;color:#5a6a85}
+.get{display:inline-block;min-width:88px;padding:7px 14px;border-radius:99px;color:#fff;text-decoration:none;font-size:14px;font-weight:600}
+.win{background:#1673e6}.mac{background:#27314a}
+.get:hover{filter:brightness(1.15)}
+.none{color:#b4bdcd}
+input{font:inherit;color:inherit;width:100%;min-width:0;background:transparent;border:0;border-bottom:1px dashed #8aa0c4;text-align:inherit}
+header input{display:block;max-width:600px;margin:0 auto 10px}
+button{font:600 13px 'Be Vietnam Pro',system-ui,sans-serif;padding:7px 12px;border:1px solid #b9c8e3;border-radius:8px;background:#fff;color:#0a3d91;cursor:pointer;white-space:nowrap}
+.del{color:#c62828;border-color:#f1b5b5;background:#fff5f5}
+.plus{color:#fff;border-color:#178a4c;background:#178a4c}
+.big{display:block;margin:0 auto 48px;padding:12px 24px}
+#bar{position:fixed;top:10px;right:10px;display:flex;gap:8px;z-index:2}
+#app>.row,#app>section{width:calc(100% - 24px)}
+@media(max-width:600px){.row{grid-template-columns:1fr 1fr;padding:12px}.row>:first-child{grid-column:1/-1}.head{display:none}.get{min-width:0}}
 </style>
 </head>
 <body>
@@ -37,14 +48,14 @@ function el(tag, props, ...kids) {
   e.append(...kids.filter(Boolean));
   return e;
 }
-const btn = (textContent, onclick) => el('button', {textContent, onclick});
+const btn = (textContent, onclick, className = '') => el('button', {textContent, onclick, className});
 const name = (obj, key) => admin
   ? el('input', {value:obj[key], oninput:e => obj[key] = e.target.value})
   : el('span', {textContent:obj[key]});
-const open = (url, textContent) => el('a', {href:url, textContent, target:'_blank', rel:'noopener'});
+const open = (url, textContent, className = '') => el('a', {href:url, textContent, className, target:'_blank', rel:'noopener'});
 
 function editLink(obj, key) {
-  const v = prompt('Dán link (để trống để xóa):', obj[key]);
+  const v = prompt('Dán link (để trống để xóa link):', obj[key]);
   if (v === null) return;
   if (v.trim() && !/^https?:\/\//i.test(v.trim())) return alert('Link phải bắt đầu bằng https://');
   obj[key] = v.trim();
@@ -52,10 +63,12 @@ function editLink(obj, key) {
 }
 function link(obj, key, label) {
   if (admin) return btn((obj[key] ? '✓ Sửa ' : 'Gán ') + label, () => editLink(obj, key));
-  return obj[key] ? open(obj[key], label) : el('span', {textContent:'-'});
+  return obj[key] ? open(obj[key], '⬇ ' + label, 'get ' + key) : el('span', {textContent:'—', className:'none'});
 }
 const add = (list, value) => { list.push(value); render(); };
-const remove = (list, i) => { if (confirm('Xóa mục này?')) { list.splice(i, 1); render(); } };
+const remove = (list, i) => {
+  if (confirm(`Xóa "${list[i].name}"?`)) { list.splice(i, 1); render(); }
+};
 
 function render() {
   const app = $('app');
@@ -63,25 +76,25 @@ function render() {
     el('h1', {}, name(data,'title')),
     el('h2', {}, name(data,'sub')),
     admin ? link(data,'video','link YouTube')
-      : data.video ? open(data.video, 'YouTube') : el('span', {textContent:'YouTube'})));
+      : data.video ? open(data.video, '▶ YouTube') : el('span', {textContent:'▶ YouTube', className:'yt'})));
 
   data.groups.forEach((g, gi) => {
     const box = el('section', {},
       el('h3', {className:'cell'}, name(g,'name'),
-        admin && btn('+', () => add(g.items, item())),
-        admin && btn('−', () => remove(data.groups, gi))),
+        admin && btn('+ Thêm máy', () => add(g.items, item()), 'plus'),
+        admin && btn('− Xóa mục', () => remove(data.groups, gi), 'del')),
       el('div', {className:'row head'},
-        el('div', {textContent:'Tên thiết bị'}), el('div', {textContent:'Win'}), el('div', {textContent:'Mac'})));
+        el('div', {textContent:'Tên thiết bị'}), el('div', {textContent:'Windows'}), el('div', {textContent:'MacOS'})));
     g.items.forEach((x, i) => box.append(el('div', {className:'row'},
-      el('div', {className:'cell'}, name(x,'name'), admin && btn('−', () => remove(g.items, i))),
+      el('div', {className:'cell'}, name(x,'name'), admin && btn('− Xóa', () => remove(g.items, i), 'del')),
       el('div', {}, link(x,'win','Win')),
       el('div', {}, link(x,'mac','Mac')))));
     app.append(box);
   });
-  if (admin) app.append(btn('+ Thêm tiêu đề', () => add(data.groups, {name:'Tiêu đề', items:[item()]})));
+  if (admin) app.append(btn('+ Thêm mục lớn', () => add(data.groups, {name:'Tiêu đề', items:[item()]}), 'plus big'));
 
   $('bar').replaceChildren(...(admin
-    ? [btn('Lưu', save), btn('Thoát', () => location.reload())]
+    ? [btn('Lưu', save, 'plus'), btn('Thoát', () => location.reload())]
     : [btn('Quản trị', login)]));
 }
 
