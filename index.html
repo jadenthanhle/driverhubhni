@@ -103,6 +103,13 @@ h3:hover .drag,.row:hover>.drag{opacity:1}
 .dragging{opacity:.4}
 .drop-before{box-shadow:0 -4px 0 #ff0844,inset 0 4px 0 #ff0844!important}
 .drop-after{box-shadow:0 4px 0 #ff0844,inset 0 -4px 0 #ff0844!important}
+/* tìm kiếm */
+[hidden]{display:none!important}
+aside{position:sticky;top:16px;align-self:start}
+aside nav{position:static;max-height:calc(100vh - 110px)}
+aside input.search{display:block;width:100%;margin-bottom:14px;padding:12px;font:14px 'Space Mono',monospace;background:#fff;border:2px solid #0a0a0a;box-shadow:5px 5px 0 #0a0a0a}
+#empty{margin:0;padding:24px;background:#fff;border:2px solid #0a0a0a;text-align:center}
+@media(max-width:760px){aside{position:static}aside nav{max-height:220px}}
 </style>
 </head>
 <body>
@@ -158,7 +165,7 @@ function link(obj, key, label) {
   if (admin) return btn((obj[key] ? '✓ Sửa ' : 'Gán ') + label, () => editLink(obj, key));
   return obj[key] ? open(obj[key], 'get ' + key, icon(key), label) : el('span', {textContent:'—', className:'none'});
 }
-const add = (list, value) => { list.push(value); render(); };
+const add = (list, value) => { query = ''; list.push(value); render(); };
 const remove = async (list, i) => {
   if (await popup('XÓA MỤC', {message:`Xóa "${list[i].name}"?`, ok:'Xóa', cancel:'Hủy'})) { list.splice(i, 1); render(); }
 };
@@ -219,6 +226,28 @@ function handle(gi, i) {
   return h;
 }
 
+let query = '';
+// Bỏ dấu để gõ "may in" vẫn ra "Máy in"
+const norm = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+
+function filter() {
+  const words = norm(query).split(/\s+/).filter(Boolean);
+  const match = t => words.every(w => norm(t).includes(w));
+  const tabs = document.querySelectorAll('nav button');
+  let found = 0;
+  document.querySelectorAll('main section').forEach((box, gi) => {
+    const g = data.groups[gi];
+    let visible = 0;
+    box.querySelectorAll('.row:not(.head)').forEach((row, i) => {
+      row.hidden = !match(g.name + ' ' + g.items[i].name);
+      if (!row.hidden) visible++;
+    });
+    box.hidden = tabs[gi].hidden = !visible && !(match(g.name));
+    if (!box.hidden) found++;
+  });
+  $('empty').hidden = !words.length || found > 0;
+}
+
 function render() {
   const header = el('header', {},
     el('div', {}, el('h1', {}, name(data,'title')), el('h2', {}, name(data,'sub'))),
@@ -255,7 +284,11 @@ function render() {
   });
   if (admin) main.append(btn('+ Thêm mục lớn', () => add(data.groups, {name:'Tiêu đề', items:[item()]}), 'plus'));
 
-  $('app').replaceChildren(header, el('div', {className:'layout'}, nav, main));
+  const search = el('input', {type:'search', className:'search', value:query, placeholder:'Tìm driver...', ariaLabel:'Tìm driver'});
+  search.oninput = () => { query = search.value; filter(); scrollTo({top:0}); };
+  main.prepend(el('p', {id:'empty', textContent:'Không tìm thấy driver phù hợp. Thử từ khóa khác.', hidden:true}));
+  $('app').replaceChildren(header, el('div', {className:'layout'}, el('aside', {}, search, nav), main));
+  filter();
   $('bar').replaceChildren(...(admin
     ? [btn('Đổi mật khẩu', changePassword), btn('Lưu', save, 'plus'), btn('Thoát', () => location.reload())]
     : [btn('Quản trị', login)]));
