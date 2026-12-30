@@ -338,7 +338,7 @@ function changePassword() {
   box.showModal();
 }
 async function save() {
-  try { await post({password, data}); render(); popup('THÀNH CÔNG', {message:'Đã lưu. Bấm Thoát để xem trang như nhân viên.'}); }
+  try { await post({password, data}); admin = false; password = ''; query = ''; render(); popup('THÀNH CÔNG', {message:'Đã lưu thay đổi.'}); }
   catch (e) { popup('CHƯA LƯU ĐƯỢC', {message:e.message}); }
 }
 
