@@ -70,6 +70,23 @@ dialog.login::backdrop{background:rgba(6,6,6,.75)}
 .actions{display:flex;gap:12px}
 .actions button{flex:1;border:2px solid #0a0a0a;border-radius:0;padding:11px;color:#0a0a0a}
 .actions button.ok{background:#ff0844;color:#fff}
+/* admin pixel */
+header{padding-right:220px}
+main button,header button{border:2px solid #0a0a0a;border-radius:0;background:#fff;color:#0a0a0a;box-shadow:3px 3px 0 #0a0a0a}
+header button{background:#ffd660;box-shadow:3px 3px 0 #ff0844}
+main button.plus{background:#0a0a0a;color:#ffd660;box-shadow:3px 3px 0 #fff}
+main button.del{background:#ff0844;color:#fff}
+#bar button{box-shadow:3px 3px 0 #ff0844}
+main button:hover,header button:hover{filter:brightness(.92)}
+main button:active,header button:active,#bar button:active{transform:translate(3px,3px);box-shadow:none}
+main input:not([type=password]){border:2px solid #0a0a0a;background:#fff;padding:6px 10px}
+header input{border:2px dashed #ffd660;padding:2px 8px}
+input:focus{outline:3px solid #ff0844;outline-offset:1px}
+@media(max-width:760px){header{padding-right:16px}}
+.login input:not([type=password]){width:100%;margin-bottom:20px}
+.login p.msg{color:#0a0a0a;text-align:center;margin:0 0 20px;overflow-wrap:anywhere}
+.login input[type=password]{margin-bottom:10px}
+@media(min-width:761px){header{padding-right:390px}}
 </style>
 </head>
 <body>
@@ -94,11 +111,31 @@ const name = (obj, key) => admin
 const open = (url, className, ...kids) => el('a', {href:url, className, target:'_blank', rel:'noopener'}, ...kids);
 const icon = os => el('i', {className:'fa-brands ' + (os === 'win' ? 'fa-windows' : 'fa-apple')});
 
-function editLink(obj, key) {
-  const v = prompt('Dán link (để trống để xóa link):', obj[key]);
-  if (v === null) return;
-  if (v.trim() && !/^https?:\/\//i.test(v.trim())) return alert('Link phải bắt đầu bằng https://');
-  obj[key] = v.trim();
+function popup(title, {message, value, ok = 'OK', cancel} = {}) {
+  return new Promise(resolve => {
+    const box = el('dialog', {className:'login'});
+    const input = value === undefined ? null : el('input', {value, placeholder:'https://...', ariaLabel:title});
+    let result = null;
+    const done = () => { result = input ? input.value : true; box.close(); };
+    if (input) input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(); } };
+    box.onclose = () => { box.remove(); resolve(result); };
+    box.append(el('h4', {textContent:title}), input || el('p', {className:'msg', textContent:message}),
+      el('div', {className:'actions'}, cancel && btn(cancel, () => box.close()), btn(ok, done, 'ok')));
+    document.body.append(box);
+    box.showModal();
+    if (input) input.select();
+  });
+}
+async function editLink(obj, key) {
+  let value = obj[key];
+  while (true) {
+    const v = await popup('DÁN LINK', {value, ok:'▶ Lưu link', cancel:'Hủy'});
+    if (v === null) return;
+    value = v.trim();
+    if (!value || /^https?:\/\//i.test(value)) break;
+    await popup('LỖI LINK', {message:'Link phải bắt đầu bằng https://'});
+  }
+  obj[key] = value;
   render();
 }
 function link(obj, key, label) {
@@ -106,8 +143,8 @@ function link(obj, key, label) {
   return obj[key] ? open(obj[key], 'get ' + key, icon(key), label) : el('span', {textContent:'—', className:'none'});
 }
 const add = (list, value) => { list.push(value); render(); };
-const remove = (list, i) => {
-  if (confirm(`Xóa "${list[i].name}"?`)) { list.splice(i, 1); render(); }
+const remove = async (list, i) => {
+  if (await popup('XÓA MỤC', {message:`Xóa "${list[i].name}"?`, ok:'Xóa', cancel:'Hủy'})) { list.splice(i, 1); render(); }
 };
 
 function render() {
@@ -143,7 +180,7 @@ function render() {
 
   $('app').replaceChildren(header, el('div', {className:'layout'}, nav, main));
   $('bar').replaceChildren(...(admin
-    ? [btn('Lưu', save, 'plus'), btn('Thoát', () => location.reload())]
+    ? [btn('Đổi mật khẩu', changePassword), btn('Lưu', save, 'plus'), btn('Thoát', () => location.reload())]
     : [btn('Quản trị', login)]));
 }
 
@@ -168,9 +205,31 @@ function login() {
   document.body.append(box);
   box.showModal();
 }
+function changePassword() {
+  const box = el('dialog', {className:'login'});
+  const field = placeholder => el('input', {type:'password', placeholder, ariaLabel:placeholder});
+  const [oldPw, newPw, again] = ['Mật khẩu cũ', 'Mật khẩu mới', 'Nhập lại mật khẩu mới'].map(field);
+  const error = el('p', {role:'alert'});
+  const done = async () => {
+    if (newPw.value.length < 6) return error.textContent = 'Mật khẩu mới cần ít nhất 6 ký tự';
+    if (newPw.value !== again.value) return error.textContent = 'Hai lần nhập mật khẩu mới chưa khớp';
+    try {
+      await post({password:oldPw.value, newPassword:newPw.value});
+      password = newPw.value;
+      box.close();
+      popup('THÀNH CÔNG', {message:'Đã đổi mật khẩu.'});
+    } catch (e) { error.textContent = e.message === 'Sai mật khẩu' ? 'Mật khẩu cũ không đúng' : e.message; }
+  };
+  box.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); done(); } };
+  box.onclose = () => box.remove();
+  box.append(el('h4', {textContent:'ĐỔI MẬT KHẨU'}), oldPw, newPw, again, error,
+    el('div', {className:'actions'}, btn('Hủy', () => box.close()), btn('▶ Đổi', done, 'ok')));
+  document.body.append(box);
+  box.showModal();
+}
 async function save() {
-  try { await post({password, data}); render(); alert('Đã lưu'); }
-  catch (e) { alert(e.message); }
+  try { await post({password, data}); render(); popup('THÀNH CÔNG', {message:'Đã lưu. Bấm Thoát để xem trang như nhân viên.'}); }
+  catch (e) { popup('CHƯA LƯU ĐƯỢC', {message:e.message}); }
 }
 
 fetch('/api/data')
