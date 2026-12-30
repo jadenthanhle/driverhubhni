@@ -62,6 +62,14 @@ nav button:hover,nav button.on{background:#ffd660}
 #bar button{border:2px solid #0a0a0a;border-radius:0;background:#ffd660;color:#0a0a0a}
 #top{border-radius:0;background:#ff0844;border:2px solid #0a0a0a;box-shadow:3px 3px 0 #0a0a0a}
 #top:hover{background:#0a0a0a}
+dialog.login{width:min(360px,calc(100% - 32px));padding:0 20px 20px;border:3px solid #0a0a0a;background:#fff;color:#0a0a0a;box-shadow:8px 8px 0 #ffd660}
+dialog.login::backdrop{background:rgba(6,6,6,.75)}
+.login h4{margin:0 -20px 20px;padding:16px 20px;background:#060606;color:#ffd660;font-size:18px;text-align:center}
+.login input{border:2px solid #0a0a0a;padding:12px}
+.login p{min-height:18px;margin:8px 0;color:#d6003a;font-size:13px}
+.actions{display:flex;gap:12px}
+.actions button{flex:1;border:2px solid #0a0a0a;border-radius:0;padding:11px;color:#0a0a0a}
+.actions button.ok{background:#ff0844;color:#fff}
 </style>
 </head>
 <body>
@@ -144,11 +152,21 @@ async function post(body) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || 'Lỗi ' + r.status);
 }
-async function login() {
-  const p = prompt('Nhập mật khẩu quản trị:');
-  if (p === null) return;
-  try { await post({password:p}); password = p; admin = true; render(); }
-  catch (e) { alert(e.message); }
+function login() {
+  const box = el('dialog', {className:'login'});
+  const input = el('input', {type:'password', placeholder:'Nhập mật khẩu...', ariaLabel:'Mật khẩu quản trị'});
+  const error = el('p', {role:'alert'});
+  const done = async () => {
+    error.textContent = '';
+    try { await post({password:input.value}); password = input.value; admin = true; box.close(); render(); }
+    catch (e) { error.textContent = e.message; input.select(); }
+  };
+  input.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done(); } };
+  box.onclose = () => box.remove();
+  box.append(el('h4', {textContent:'QUẢN TRỊ VIÊN'}), input, error,
+    el('div', {className:'actions'}, btn('Hủy', () => box.close()), btn('▶ Đăng nhập', done, 'ok')));
+  document.body.append(box);
+  box.showModal();
 }
 async function save() {
   try { await post({password, data}); render(); alert('Đã lưu'); }
