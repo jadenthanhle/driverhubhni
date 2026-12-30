@@ -92,6 +92,17 @@ input:focus{outline:3px solid #ff0844;outline-offset:1px}
 .row>:first-child input{font-family:inherit}
 .row.head{font-family:'VT323',monospace;font-size:24px}
 .head i{font-size:18px}
+/* kéo thả */
+.admin .row{position:relative;padding-right:52px}
+.admin h3{padding-right:10px}
+.drag{flex:none;width:32px;height:32px;display:grid;place-items:center;background:#ffd660;color:#0a0a0a;border:2px solid #0a0a0a;font-size:18px;cursor:grab;opacity:0;touch-action:none;user-select:none}
+.row>.drag{position:absolute;right:10px;top:50%;transform:translateY(-50%)}
+h3 .drag{background:#fff}
+h3:hover .drag,.row:hover>.drag{opacity:1}
+@media(hover:none){.drag{opacity:1}}
+.dragging{opacity:.4}
+.drop-before{box-shadow:0 -4px 0 #ff0844,inset 0 4px 0 #ff0844!important}
+.drop-after{box-shadow:0 4px 0 #ff0844,inset 0 -4px 0 #ff0844!important}
 </style>
 </head>
 <body>
@@ -152,13 +163,69 @@ const remove = async (list, i) => {
   if (await popup('XÓA MỤC', {message:`Xóa "${list[i].name}"?`, ok:'Xóa', cancel:'Hủy'})) { list.splice(i, 1); render(); }
 };
 
+// Kéo thả: i để trống là kéo mục lớn, có i là kéo mục nhỏ
+function handle(gi, i) {
+  const h = el('span', {className:'drag', textContent:'✥', title:'Giữ và kéo để di chuyển'});
+  h.onpointerdown = e => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const isGroup = i === undefined;
+    const source = h.closest(isGroup ? 'section' : '.row');
+    let x = e.clientX, y = e.clientY, target = null;
+    source.classList.add('dragging');
+    const clear = () => document.querySelectorAll('.drop-before,.drop-after')
+      .forEach(n => n.classList.remove('drop-before', 'drop-after'));
+    const mark = (node, after) => node.classList.add(after ? 'drop-after' : 'drop-before');
+    const find = () => {
+      clear(); target = null;
+      const hit = document.elementFromPoint(x, y);
+      const box = hit && hit.closest('section');
+      if (!box) return;
+      const g = +box.dataset.g;
+      const node = isGroup ? box : hit.closest('.row:not(.head)');
+      if (node) {
+        const r = node.getBoundingClientRect(), after = y > r.top + r.height / 2;
+        target = {g, i: (isGroup ? g : +node.dataset.i) + (after ? 1 : 0)};
+        mark(node, after);
+      } else {
+        target = {g, i: 0};
+        mark(box.querySelector('.head'), true);
+      }
+    };
+    const scroller = setInterval(() => {
+      const step = y < 70 ? -14 : y > innerHeight - 70 ? 14 : 0;
+      if (step) { scrollBy({top:step, behavior:'instant'}); find(); }
+    }, 20);
+    const move = ev => { x = ev.clientX; y = ev.clientY; find(); };
+    const end = ev => {
+      clearInterval(scroller); clear(); source.classList.remove('dragging');
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      if (ev.type !== 'pointerup' || !target) return;
+      const from = isGroup ? data.groups : data.groups[gi].items;
+      const to = isGroup ? data.groups : data.groups[target.g].items;
+      const at = isGroup ? gi : i;
+      let dest = target.i;
+      const [moved] = from.splice(at, 1);
+      if (from === to && dest > at) dest--;
+      to.splice(dest, 0, moved);
+      render();
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+  };
+  return h;
+}
+
 function render() {
   const header = el('header', {},
     el('div', {}, el('h1', {}, name(data,'title')), el('h2', {}, name(data,'sub'))),
     admin ? link(data,'video','link YouTube')
       : data.video ? open(data.video, 'yt', '▶ YouTube') : null);
   const nav = el('nav', {});
-  const main = el('main', {});
+  const main = el('main', {className: admin ? 'admin' : ''});
 
   data.groups.forEach((g, gi) => {
     const box = el('section', {},
@@ -173,6 +240,11 @@ function render() {
       el('div', {className:'cell'}, name(x,'name'), admin && btn('− Xóa', () => remove(g.items, i), 'del')),
       el('div', {}, link(x,'win','Win')),
       el('div', {}, link(x,'mac','Mac')))));
+    if (admin) {
+      box.dataset.g = gi;
+      box.querySelector('h3').append(handle(gi));
+      box.querySelectorAll('.row:not(.head)').forEach((row, i) => { row.dataset.i = i; row.append(handle(gi, i)); });
+    }
     main.append(box);
 
     const tab = btn(g.name, () => {
