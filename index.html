@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HNI Hub Drivers</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;color:#222}
+main{max-width:800px;margin:auto;padding:60px 16px}
+header{text-align:center;margin-bottom:48px}
+h1{font-size:40px;margin:0 0 12px}
+h2{font-size:26px;margin:0 0 16px}
+a{color:#0b57d0}
+section{margin-bottom:36px}
+h3{font-size:24px;margin:0 0 8px}
+.row{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px;align-items:center;padding:12px 0 12px 24px;border-bottom:1px solid #ddd}
+.row>:not(:first-child){text-align:center}
+.head{font-weight:700}
+input{font:inherit;width:100%;min-width:0;border:0;border-bottom:1px dashed #888;text-align:inherit}
+.cell{display:flex;gap:6px;align-items:center}
+button{font-size:14px;padding:6px 10px;border:1px solid #999;border-radius:4px;background:#fff;cursor:pointer}
+#bar{position:fixed;top:10px;right:10px;display:flex;gap:8px}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<main id="app">Đang tải...</main>
+<script src="drivers.js"></script>
+<script>
+const item = () => ({name:'Tên máy in', win:'', mac:''});
+let data, admin = false, password = '';
+const $ = id => document.getElementById(id);
+
+function el(tag, props, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter(Boolean));
+  return e;
+}
+const btn = (textContent, onclick) => el('button', {textContent, onclick});
+const name = (obj, key) => admin
+  ? el('input', {value:obj[key], oninput:e => obj[key] = e.target.value})
+  : el('span', {textContent:obj[key]});
+const open = (url, textContent) => el('a', {href:url, textContent, target:'_blank', rel:'noopener'});
+
+function editLink(obj, key) {
+  const v = prompt('Dán link (để trống để xóa):', obj[key]);
+  if (v === null) return;
+  if (v.trim() && !/^https?:\/\//i.test(v.trim())) return alert('Link phải bắt đầu bằng https://');
+  obj[key] = v.trim();
+  render();
+}
+function link(obj, key, label) {
+  if (admin) return btn((obj[key] ? '✓ Sửa ' : 'Gán ') + label, () => editLink(obj, key));
+  return obj[key] ? open(obj[key], label) : el('span', {textContent:'-'});
+}
+const add = (list, value) => { list.push(value); render(); };
+const remove = (list, i) => { if (confirm('Xóa mục này?')) { list.splice(i, 1); render(); } };
+
+function render() {
+  const app = $('app');
+  app.replaceChildren(el('header', {},
+    el('h1', {}, name(data,'title')),
+    el('h2', {}, name(data,'sub')),
+    admin ? link(data,'video','link YouTube')
+      : data.video ? open(data.video, 'YouTube') : el('span', {textContent:'YouTube'})));
+
+  data.groups.forEach((g, gi) => {
+    const box = el('section', {},
+      el('h3', {className:'cell'}, name(g,'name'),
+        admin && btn('+', () => add(g.items, item())),
+        admin && btn('−', () => remove(data.groups, gi))),
+      el('div', {className:'row head'},
+        el('div', {textContent:'Tên thiết bị'}), el('div', {textContent:'Win'}), el('div', {textContent:'Mac'})));
+    g.items.forEach((x, i) => box.append(el('div', {className:'row'},
+      el('div', {className:'cell'}, name(x,'name'), admin && btn('−', () => remove(g.items, i))),
+      el('div', {}, link(x,'win','Win')),
+      el('div', {}, link(x,'mac','Mac')))));
+    app.append(box);
+  });
+  if (admin) app.append(btn('+ Thêm tiêu đề', () => add(data.groups, {name:'Tiêu đề', items:[item()]})));
+
+  $('bar').replaceChildren(...(admin
+    ? [btn('Lưu', save), btn('Thoát', () => location.reload())]
+    : [btn('Quản trị', login)]));
+}
+
+async function post(body) {
+  const r = await fetch('/api/data', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Lỗi ' + r.status);
+}
+async function login() {
+  const p = prompt('Nhập mật khẩu quản trị:');
+  if (p === null) return;
+  try { await post({password:p}); password = p; admin = true; render(); }
+  catch (e) { alert(e.message); }
+}
+async function save() {
+  try { await post({password, data}); alert('Đã lưu'); }
+  catch (e) { alert(e.message); }
+}
+
+fetch('/api/data')
+  .then(async r => { const j = await r.json(); if (!r.ok) throw new Error(j.error); return j; })
+  .then(j => { data = {...window.SITE, ...j.data}; render(); })
+  .catch(e => $('app').textContent = 'Không tải được dữ liệu: ' + e.message);
+</script>
+</body>
+</html>
